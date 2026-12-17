@@ -31,8 +31,15 @@ S = 200  # 俯視圖中「1 格」對應的像素長度（px）
 M = 60   # 俯視圖四周保留的邊界（px），讓邊緣外一點的瓶蓋也能被看到
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+OUT_DIR = os.path.join(HERE, 'output')
 CAM_FILE = os.path.join(HERE, 'calib', 'camera.npz')
 FIELD_FILE = os.path.join(HERE, 'field.npz')
+
+
+def out_path(filename):
+    """確保 output/ 資料夾存在，並回傳輸出檔案的完整路徑。"""
+    os.makedirs(OUT_DIR, exist_ok=True)
+    return os.path.join(OUT_DIR, filename)
 
 KEY_ENTER = 13
 KEY_SPACE = 32
@@ -276,9 +283,12 @@ def save(field, image):
     vis = image.copy()
     _draw_grid(vis, grid_pts, dot_radius=8)
 
-    cv2.imwrite(os.path.join(HERE, 'setup_detected.jpg'), vis)
-    cv2.imwrite(os.path.join(HERE, 'setup_topdown.jpg'), field['ref'])
-    print('已存檔：', FIELD_FILE, '（另有 setup_detected.jpg、setup_topdown.jpg 可檢查）')
+    detected_path = out_path('setup_detected.jpg')
+    topdown_path = out_path('setup_topdown.jpg')
+    cv2.imwrite(detected_path, vis)
+    cv2.imwrite(topdown_path, field['ref'])
+    print('已存檔：', FIELD_FILE)
+    print('檢查圖：', detected_path, '與', topdown_path)
 
 
 # ---------------------------------------------------------------------------
@@ -315,10 +325,11 @@ def main():
         img = cv2.imread(args.image)
         if img is None:
             sys.exit(f'讀不到圖片：{args.image}')
-        field = run_setup(undistort(img))
+        img_u = undistort(img)
+        field = run_setup(img_u)
         if field is None:
             sys.exit('已取消或找不到格子')
-        save(field, undistort(img))
+        save(field, img_u)
         return
 
     cap = open_camera(args.cam)

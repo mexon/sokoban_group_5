@@ -10,7 +10,7 @@
 ROBOTS 裡每台的高度後，程式會用鏡頭內參 + 單應性算出相機位置，把高度造成的偏移扣掉
 """
 import cv2, numpy as np, sys, os, argparse
-from setup_field import load_undistort, open_camera, FIELD_FILE, CAM_FILE
+from setup_field import load_undistort, open_camera, FIELD_FILE, CAM_FILE, out_path
 
 # ===== 量好之後填這裡 =====
 CELL_MM = None                  # 一格（交叉點到交叉點）幾 mm；None = 不做視差修正
@@ -99,7 +99,7 @@ if __name__ == '__main__':
     if a.image:
         rs, vis = run(cv2.imread(a.image))
         for r in rs: print({k: v for k, v in r.items() if k not in ('corners', 'raw')})
-        cv2.imwrite('robots_result.jpg', vis); print('共', len(rs), '台，結果存在 robots_result.jpg')
+        cv2.imwrite(out_path('robots_result.jpg'), vis); print('共', len(rs), '台，結果存在', out_path('robots_result.jpg'))
     else:
         cap = open_camera(a.cam if a.cam is not None else 0)
         while True:
