@@ -5,7 +5,7 @@
 每一幀的結果整理成 state（dict），之後要傳給規劃組 / 德國組就從這裡送出去
 """
 import cv2, numpy as np, sys, os, json, time, argparse
-from setup_field import load_undistort, open_camera, FIELD_FILE
+from setup_field import load_undistort, open_camera, FIELD_FILE, OUT_DIR, out_path
 from robots import detect_robots, draw_robots, load_K
 from detect_caps import detect_caps, draw
 
@@ -29,7 +29,8 @@ if __name__ == '__main__':
     if a.image:
         state, vis, _ = step(cv2.imread(a.image), f, und, K)
         print(json.dumps(state, ensure_ascii=False, indent=1))
-        cv2.imwrite('vision_result.jpg', vis)
+        cv2.imwrite(out_path('vision_result.jpg'), vis)
+        print('結果存在', out_path('vision_result.jpg'))
     else:
         cap = open_camera(a.cam if a.cam is not None else 0)
         last = 0
@@ -44,5 +45,6 @@ if __name__ == '__main__':
             k = cv2.waitKey(1) & 0xFF
             if k == ord('q'): break
             if k == ord('s'):
-                n = len([x for x in os.listdir('.') if x.startswith('frame_')])
-                cv2.imwrite(f'frame_{n:02d}.png', im); print('存了', f'frame_{n:02d}.png')
+                n = len([x for x in os.listdir(OUT_DIR) if x.startswith('frame_')]) if os.path.exists(OUT_DIR) else 0
+                p = out_path(f'frame_{n:02d}.png')
+                cv2.imwrite(p, im); print('存了', p)

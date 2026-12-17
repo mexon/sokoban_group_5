@@ -4,7 +4,7 @@
 輸出：detected.jpg（標出直條和交叉點）、topdown.jpg（轉成正上方俯視圖，1 格 = 100 px）
 預設場地是 3 × 5 格（6 條橫線、4 條直線），換場地就改 detect_field() 的 rows、cols
 """
-import cv2, numpy as np, sys
+import cv2, numpy as np, sys, os
 
 def detect_field(im, rows=6, cols=4):
     """回傳 rows x cols 個交叉點的像素座標（由上到下、由左到右），失敗回傳 None"""
@@ -103,5 +103,9 @@ if __name__ == '__main__':
         M = 40
         T = np.array([[1, 0, M], [0, 1, M], [0, 0, 1]])
         top = cv2.warpPerspective(im, T @ H, ((C - 1) * S + 2 * M, (R - 1) * S + 2 * M))
-        cv2.imwrite('topdown.jpg', top)
-    cv2.imwrite('detected.jpg', cv2.resize(vis, None, fx=0.5, fy=0.5))
+        out_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'output')
+        os.makedirs(out_dir, exist_ok=True)
+        cv2.imwrite(os.path.join(out_dir, 'topdown.jpg'), top)
+    out_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'output')
+    os.makedirs(out_dir, exist_ok=True)
+    cv2.imwrite(os.path.join(out_dir, 'detected.jpg'), cv2.resize(vis, None, fx=0.5, fy=0.5))
