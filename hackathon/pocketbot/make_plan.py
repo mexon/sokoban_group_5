@@ -76,15 +76,15 @@ def from_vision(a):
     sys.path.insert(0, os.path.join(HERE, '..', 'field'))
     os.chdir(os.path.join(HERE, '..', 'field'))
     import cv2, numpy as np
-    from setup_field import load_undistort, open_camera, FIELD_FILE
-    from robots import load_K
-    import vision
+    from step1_field_setup import load_undistort, open_camera, FIELD_FILE
+    from step3_robot_track import load_K
+    import run_vision
     f = dict(np.load(FIELD_FILE)); und = load_undistort(); K = load_K()
     if a.image: im = cv2.imread(a.image)
     else:
         cap = open_camera(a.cam)
         for _ in range(10): ok, im = cap.read()       # 丟掉前幾張，等曝光穩定
-    state, vis, _ = vision.step(im, f, und, K)
+    state, vis, _ = run_vision.step(im, f, und, K)
     cv2.imwrite('plan_snapshot.jpg', vis)
     r = [r for r in state['robots'] if r['id'] == a.tag]
     if not r: sys.exit(f'畫面裡找不到 tag {a.tag}（看 field/plan_snapshot.jpg）')
@@ -96,21 +96,63 @@ def from_vision(a):
     os.chdir(HERE)
     return start, heading, caps, (int(f['cols']), int(f['rows']))
 
+def resolve_plan_path(path):
+    """依序從當前目錄、pocketbot/、專案根目錄尋找 plan JSON。"""
+    candidates = [path, os.path.join(HERE, path), os.path.join(HERE, '..', path)]
+    for c in candidates:
+        if os.path.isfile(c):
+            return c
+    return None
+
 if __name__ == '__main__':
+    import json
     ap = argparse.ArgumentParser()
-    ap.add_argument('--id', type=int, required=True, help='這台車的編號（兩台要不一樣）')
-    ap.add_argument('--moves', required=True)
-    ap.add_argument('--heading', choices=list(ORDER), help='起始車頭方向；有 --cam/--image 就自動判斷')
+    ap.add_argument('--id', type=int, help='這台車的編號（兩台要不一樣；搭配 --plan 預設為 1）')
+    ap.add_argument('--moves', help='移動指令字串（若使用 --plan 則可省略）')
+    ap.add_argument('--plan', type=str, help='從 solve_plan.py --out 產出的 JSON（預設會自動找 out.json / plan.json）')
+    ap.add_argument('--heading', choices=list(ORDER), help='起始車頭方向；有 --cam/--image/--plan 就自動判斷')
     ap.add_argument('--start', help='起點交叉點 x,y（只用來模擬檢查）')
+    ap.add_argument('--cols', type=int, default=4, help='交叉點行數（3x4 格預設 4）')
+    ap.add_argument('--rows', type=int, default=5, help='交叉點列數（3x4 格預設 5）')
     ap.add_argument('--cam', type=int); ap.add_argument('--image'); ap.add_argument('--tag', type=int, default=42)
     ap.add_argument('--flash', action='store_true', help='產生後直接編譯並燒錄')
     a = ap.parse_args()
-    steps = parse(a.moves)
-    if a.cam is not None or a.image:
+
+    if not a.plan and not a.moves and a.cam is None and not a.image:
+        for name in ('out.json', 'plan.json'):
+            found = resolve_plan_path(name)
+            if found:
+                a.plan = found
+                break
+
+    if a.plan:
+        plan_file = resolve_plan_path(a.plan)
+        if not plan_file:
+            sys.exit(f'找不到路徑檔：{a.plan}')
+        pdata = json.load(open(plan_file, encoding='utf-8'))
+        rid = a.id if a.id is not None else 1
+        matches = [p for p in pdata.get('plans', []) if p['id'] == rid]
+        if not matches:
+            sys.exit(f'{a.plan} 裡找不到 id={rid} 的路徑')
+        entry = matches[0]
+        a.id = rid
+        a.moves = entry['moves']
+        heading = entry['heading']
+        start = tuple(entry['start'])
+        cols, rows = int(pdata.get('cols', a.cols)), int(pdata.get('rows', a.rows))
+        caps = []
+        steps = parse(a.moves)
+    elif a.cam is not None or a.image:
+        if a.id is None or not a.moves:
+            sys.exit('請提供 --id 與 --moves')
+        steps = parse(a.moves)
         start, heading, caps, (cols, rows) = from_vision(a)
     else:
+        if a.id is None or not a.moves:
+            sys.exit('請提供 --id 與 --moves（或改用 --plan plan.json）')
         if not a.heading: sys.exit('沒有用相機的話要給 --heading')
-        heading = a.heading; caps = []; cols, rows = 6, 4
+        steps = parse(a.moves)
+        heading = a.heading; caps = []; cols, rows = a.cols, a.rows
         start = tuple(map(int, a.start.split(','))) if a.start else None
     if start is not None and not simulate(steps, start, caps, cols, rows, heading):
         if input('模擬有問題，還是要繼續嗎？(y/N) ').lower() != 'y': sys.exit()

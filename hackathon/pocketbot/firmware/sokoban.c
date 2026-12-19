@@ -25,28 +25,34 @@
 
 // - - - 可調參數（實際上場地測過再調） - - - //
 
-#define TURN_SPEED 22             // 原地旋轉速度（四輪原地轉要側滑，15 太小會卡住不動）
-#define TURN_KICK 40              // 起轉時先用大一點的力量踢一下，克服靜摩擦
-#define TURN_KICK_MS 80
-#define MAX_SPEED 22              // 循線最高速度（drivelog 實測：15 太小，四輪車會卡住或原地抖動）
-#define MIN_BASE 10               // 循線修正時，兩輪共同往前的速度至少這麼多，避免變成原地扭動不前進
-#define PUSH_SPEED 15             // 推瓶蓋時多推一段的速度
+#define TURN_SPEED 24             // 原地旋轉速度（四輪原地轉要側滑，太小會卡住或轉不夠）
+#define TURN_KICK 45              // 起轉時先用大一點的力量踢一下，克服靜摩擦
+#define TURN_KICK_MS 70
+#define MAX_SPEED 30              // 循線最高速度（提高至馬達死區以上，維持穩定控制與定點停止）
+#define MIN_BASE 20               // 循線修正時，兩輪共同往前的速度至少這麼多
+#define PUSH_SPEED 24             // 推瓶蓋固定直推／直退速度
 #define MIN_LINE_THRESHOLD 25     // 校正後讀值 > 這個 = 看到線
 #define BAR_MM 286                // 黑直條長度（0.1 mm），實測 28.6 mm
 #define ARM_MM 145                // 十字從中心往外伸的長度（0.1 mm），實測 14.5 mm
 #define SENSOR_TO_AXLE_MM 190     // 感測器到輪軸（前後兩組輪子中間）的距離（0.1 mm），實測約 19 mm
-#define ARRIVE_MM 160             // 踩到十字前緣後再開多遠（0.1 mm）。理論上 = ARM_MM + SENSOR_TO_AXLE_MM = 33.5 mm，
-                                  // 但實測會衝過頭約 18 mm（黑直條是在加速途中量的，速度被低估），所以實際用 16 mm。
-                                  // 車身中間停在十字中心「前面」就調小、停在「後面」就調大
-#define ARRIVE_DEFAULT_MS 350     // 量不到黑直條時間時的預設值
-#define TURN_EXTRA_MS 0           // 轉彎偵測完再多轉多久（ms）；轉完明顯不到 90 度就加一點，例如 30
-#define TURN_DEBOUNCE_MS 20       // 轉彎時感測器黑／白要持續這麼久才算數（防抖）
-#define TURN_LEAVE_LEVEL 45       // 轉彎時中間感測器 < 這個 = 離開原本的線（兩條路之間實測 0~38；停的位置不同時可能降不到 30）
-#define TURN_FIND_LEVEL 60        // 轉彎時中間感測器 > 這個 = 碰到下一條線（spinlog 實測：路上 68~96、兩條路之間最多 38）
+#define ARRIVE_MM 135             // 踩到十字前緣後再開多遠（0.1 mm）；讓輪軸對準交叉點中心
+                                  // 車身中間停在十字中心「前面（衝過頭）」就調小、停在「後面（不夠）」就調大
+#define ARRIVE_DEFAULT_MS 170     // 量不到黑直條時間時的預設值
+#define ARRIVE_MIN_MS 60          // arriveMs 上下限，避免加速段誤差導致暴衝或停太早
+#define ARRIVE_MAX_MS 260
+#define ARRIVE_SPEED 26           // 踩到交叉塊前緣後進中心的速度（夠高以避開低速死區與左右輪偏差，同時與循線速度接近）
+#define TURN_EXTRA_MS 0           // 保留相容用
+#define TURN90_MS 500             // 原地轉 90 度參考時間（不含 TURN_KICK_MS，TURN_SPEED=24）
+#define TURN180_MS 1040           // 原地轉 180 度參考時間（不含 TURN_KICK_MS，TURN_SPEED=24）
+#define TURN_BLIND_MS 110         // 轉彎開頭（或 180 度過第 1 條線後）屏蔽時間，避開十字交點上一條線
+#define TURN_SIDE_THRESHOLD 65    // 轉彎側感測器（右轉看右、左轉看左）先感應到新線的門檻
+#define TURN_CENTER_THRESHOLD 65  // 對側定位感測器（右轉看左、左轉看右）感應到新線停下的門檻
+#define TURN90_MAX_MS 650         // 轉 90 度保底上限（避免中間感測器恰好掉進空隙時轉過頭）
+#define TURN180_MAX_MS 1300       // 轉 180 度保底上限
 #define LOST_MS 1500              // 直走時三顆都白超過這麼久 = 迷路了，停下來（紅燈），避免原地亂轉或衝出場地
 #define TURN_TIMEOUT_MS 4000      // 轉彎超過這麼久還沒對到線就放棄並停下（紅燈）
-#define PUSH_EXTRA_MS 600         // 推瓶蓋：到交叉點後再往前推多久，讓瓶蓋到下一個交叉點（要實測）
-#define BACKOFF_MS 600            // 推完後倒退多久，回到原本的交叉點（通常跟上面一樣）
+#define PUSH_EXTRA_MS 850         // 推瓶蓋：到交叉點後固定直推的時間
+#define BACKOFF_MS 780            // 推完後固定直退回原本交叉點的時間
 #define IR_REPEAT_MS 300          // 等待時每隔多久廣播一次自己的進度
 #define WHITE_LEVEL 30            // 校正後讀值 < 這個 = 白
 #define GAP_CENTER_LEVEL 75       // 數空隙時：中間感測器 < 這個就算「變淺」（空隙太窄讀不到全白；drivelog 實測空隙上 36~63）
@@ -55,7 +61,7 @@
 #define GAP_MIN_MS 15             // 三顆都白要持續多久才算一個空隙（太大會漏數、太小會多數）
 
 #define P_GAIN 0.25f
-#define D_GAIN 0.1f
+#define D_GAIN 0.15f
 
 #define IR_MSG_CHECKPOINT 0xB0    // IR 訊息：[0xB0, 機器人 ID, 進度編號]
 #define IR_BUF_LEN 8
@@ -112,7 +118,7 @@ static uint8_t checkAbort()
 	return aborted;
 }
 
-// 廠商 gridnav 的 PD 循線；三顆都白（黑線之間的空隙）時沿用上次的線位置直直衝過去
+// 廠商 gridnav 的 PD 循線；限制單輪最低為 1，避免傳入 0 或負值時觸發 motor.c 的 _isDirDifferent 5 ms 延遲頓挫與單輪急煞
 static void followLine()
 {
 	uint32_t lineAvg = 0, lineSum = 0, linePos;
@@ -133,8 +139,8 @@ static void followLine()
 	lastErr = err;
 	base = MAX_SPEED - labs(diff);
 	if(base < MIN_BASE) base = MIN_BASE;
-	left = clamp(base + diff, -MAX_SPEED, MAX_SPEED);
-	right = clamp(base - diff, -MAX_SPEED, MAX_SPEED);
+	left = clamp(base + diff, 1, MAX_SPEED);
+	right = clamp(base - diff, 1, MAX_SPEED);
 	motorLeft(left);
 	motorRight(right);
 }
@@ -164,76 +170,87 @@ static void pollIR()
 
 // 原地轉到指定方向（N=0 E=1 S=2 W=3，順時針）
 //
-// 依 spinlog 實測（車子先走一格停在十字中心，再原地右轉）：
-//   中間感測器：先離開原本的路（降到 ~20），轉到新的路時升到 90 以上；兩條路之間最多只到 ~38
-//   右感測器：轉 90 度前會先出現兩個 45~55 的小凸起（壓到十字邊角），不能拿來判斷
-// 所以用中間感測器：離開線（< WHITE_LEVEL）→ 碰到下一條線（> TURN_FIND_LEVEL）= 轉了 90 度；180 度做兩次
+// 兩段式感測器對線＋屏蔽：
+// 1. 先盲轉 TURN_BLIND_MS 屏蔽十字交點上的上一條線
+// 2. 先等「轉彎那一側」感測器感應到新線（右轉看右 sensors[2]、左轉看左 sensors[0]）
+// 3. 確認「對側定位」感測器（右轉看左 sensors[0]、左轉看右 sensors[2]）已離開舊線變白後，等它感應到新線即停車（180 度則做兩次）
 static void turnTo(uint8_t dir)
 {
-	uint8_t d = (dir - heading + 4) % 4, quarters, k, phase;
-	uint32_t t0, since;
+	uint8_t d = (dir - heading + 4) % 4;
+	uint8_t targetSteps, step = 0, sideIdx, stopIdx, sideSeen = 0, stopCleared = 0;
+	uint32_t t0, stepT0, now, maxMs;
 	if(d == 0) return;
-	quarters = (d == 2) ? 2 : 1;
+
+	targetSteps = (d == 2) ? 2 : 1;
+	sideIdx = (d == 3) ? 0 : 2;                                    // 先看轉彎側（左轉看左、右轉／180 度看右）
+	stopIdx = (d == 3) ? 2 : 0;                                    // 再用另一側定位（左轉看右、右轉／180 度看左）
+	maxMs = (d == 2) ? TURN180_MAX_MS : TURN90_MAX_MS;
+
+	ledClear(); ledSet(3, 0, 30, 30); ledRefresh();               // 青燈 = 轉彎中
 	if(d == 3) { motorLeft(-TURN_KICK); motorRight(TURN_KICK); }     // 先踢一下，克服靜摩擦
 	else       { motorLeft(TURN_KICK);  motorRight(-TURN_KICK); }
 	_delay_ms(TURN_KICK_MS);
 	if(d == 3) { motorLeft(-TURN_SPEED); motorRight(TURN_SPEED); }   // 左轉
 	else       { motorLeft(TURN_SPEED);  motorRight(-TURN_SPEED); }  // 右轉
+
 	t0 = clockMillis();
-	for(k = 0; k < quarters && !aborted; ++ k)
+	stepT0 = t0;
+	while(!checkAbort())
 	{
-		for(phase = 0; phase < 2 && !aborted; ++ phase)              // phase 0：等離開線；phase 1：等碰到下一條線
+		pollIR();
+		readCalibratedSensors();
+		now = clockMillis();
+		if(now - t0 >= maxMs) break;
+		if(now - stepT0 < TURN_BLIND_MS) continue;                 // 屏蔽開頭，避免誤觸十字交點上一條線
+
+		if(!sideSeen)
 		{
-			ledClear(); ledSet(3, phase ? 0 : 30, phase ? 30 : 0, 30); ledRefresh();   // 除錯：紫 = 等離開線、青 = 等下一條線
-			since = 0;
-			while(!checkAbort())
+			if(sensors[sideIdx] > TURN_SIDE_THRESHOLD)
 			{
-				readCalibratedSensors();
-				if(phase == 0 ? (sensors[1] < TURN_LEAVE_LEVEL) : (sensors[1] > TURN_FIND_LEVEL))
-				{
-					if(since == 0) since = clockMillis();
-					if(clockMillis() - since >= TURN_DEBOUNCE_MS) break;
-				}
-				else since = 0;
-				if(clockMillis() - t0 > TURN_TIMEOUT_MS) { aborted = 1; break; }   // 太久：停下來（紅燈）
+				sideSeen = 1;
+				stopCleared = (sensors[stopIdx] < SIDE_WHITE_LEVEL);
+				ledSet(4, 0, 30, 30); ledRefresh();                // 第 5 顆亮青 = 轉彎側已看到新線，等待對側定位
 			}
 		}
+		else if(!stopCleared)
+		{
+			if(sensors[stopIdx] < SIDE_WHITE_LEVEL) stopCleared = 1; // 確認定位側已離開上一條線，避免重疊誤觸
+		}
+		else if(sensors[stopIdx] > TURN_CENTER_THRESHOLD)
+		{
+			step ++;
+			if(step >= targetSteps) break;
+			sideSeen = 0;
+			stopCleared = 0;
+			stepT0 = now;                                          // 180 度過第 1 條線後再屏蔽一段，接續找第 2 條線
+			ledClear(); ledSet(3, 0, 30, 30); ledRefresh();
+		}
 	}
-	_delay_ms(TURN_EXTRA_MS);                                         // 補最後幾度（預設 0，實測再調）
 	stopMotors();
 	heading = dir;
 }
 
 // 沿線前進到下一個交叉點
 // 場地每一段路是：交叉塊 → 白 → 黑直條 → 白 → 下一個交叉塊
-// 廠商原本用「三顆都黑」判斷交叉點，但場地邊緣的 T 字塊、角落的 L 字塊外側沒有黑色，
-// 外側那顆感測器永遠看不到黑，車子就一路衝出去。所以改成數白色空隙：
-// 數到第 2 個空隙之後，中間那顆再看到黑 = 到了下一個交叉點（三顆都黑也算，作為備援）
+// 修正：踩到下一個交叉塊後改低速直走進中心（避免邊界 T/L 字把車頭扯歪）
 static void forwardOneNode()
 {
-	// 狀態：0 等第 1 個空隙 → 1 等黑直條 → 2 等第 2 個空隙 → 3 等下一個十字的前緣
-	// 每個狀態都要「持續一段時間」才算數，避免感測器剛好壓在黑白交界時閃一下就被誤判
-	//（實測：從交叉點中心出發時感測器就在 6 mm 的白色空隙裡，一開動就碰到黑直條的邊緣，很容易閃）
 	uint8_t state = 0, allWhite, isBlack, ok;
 	uint32_t okSince = 0, whiteSince = 0, since, barStart = 0, arriveMs = ARRIVE_DEFAULT_MS;
 
 	lastPos = 100;                    // 每段開始都假設線在正中間，不沿用上一段（轉彎前）的記憶
 	lastErr = 0;
 
-	// 從交叉點中心出發時，感測器停在 6 mm 的白色空隙裡、離黑直條只剩 1.5 mm，
-	// 一開動幾乎馬上就壓到直條，來不及「白 15 ms」→ 第 1 個空隙會漏數，變成多走一格（實測約 5 次 1 次）。
-	// 所以出發前先看一眼：已經在白色上，就直接當作第 1 個空隙已經找到
 	readCalibratedSensors();
 	if(sensors[0] < SIDE_WHITE_LEVEL && sensors[1] < GAP_CENTER_LEVEL && sensors[2] < SIDE_WHITE_LEVEL) state = 1;
 
 	while(!checkAbort())
 	{
 		readCalibratedSensors();
-		followLine();
+		if(state >= 1) followLine();                                // 離開十字前（state==0）先直走，避免 T/L 單側橫臂把車頭扯歪
+		else { motorLeft(MAX_SPEED); motorRight(MAX_SPEED); }
 		pollIR();
 
-		// 空隙只有 6 mm，中間感測器看到的範圍會同時包到兩邊的黑，所以在空隙上常常讀不到全白（drivelog 實測約 55）。
-		// 左右兩顆在空隙上是白的；而車子左右晃、中間那顆離開黑線時，總有一邊會壓到黑 → 用「兩側都白」來區分
 		allWhite = sensors[0] < SIDE_WHITE_LEVEL && sensors[1] < GAP_CENTER_LEVEL && sensors[2] < SIDE_WHITE_LEVEL;
 		isBlack = sensors[1] > 85;                                      // 黑直條上實測 99
 
@@ -250,42 +267,65 @@ static void forwardOneNode()
 		else whiteSince = 0;
 		if(whiteSince && clockMillis() - whiteSince > LOST_MS) { aborted = 1; break; }
 
-		// 這個狀態要等的條件
+		// 這個狀態要等的條件；state == 3 踩到下一個十字前緣立即收尾，不再多等一幀延遲導致衝過頭
 		ok = (state == 0 || state == 2) ? allWhite : isBlack;
 		if(!ok) { okSince = 0; continue; }
+		if(state == 3) break;
 		if(okSince == 0) okSince = clockMillis();
 		if(clockMillis() - okSince < ((state == 1) ? BAR_MIN_MS : GAP_MIN_MS)) continue;
 
 		if(state == 1) barStart = okSince;                                 // 黑直條從 okSince 開始
 		if(state == 2 && barStart)                                         // 第 2 個空隙從 okSince 開始 → 黑直條花了多久
+		{
 			arriveMs = (okSince - barStart) * ARRIVE_MM / BAR_MM;
-		if(state == 3) break;                                              // 踩到下一個十字的前緣
+			if(arriveMs < ARRIVE_MIN_MS) arriveMs = ARRIVE_MIN_MS;
+			if(arriveMs > ARRIVE_MAX_MS) arriveMs = ARRIVE_MAX_MS;
+		}
 		state ++;
 		okSince = 0;
 	}
-	// 現在中間感測器剛踩到下一個十字的前緣（離交叉點中心 14.5 mm），輪軸還在後面 19 mm。
-	// 要讓輪軸停在交叉點中心（轉彎才轉得準），還要再前進 14.5 + 19 = 33.5 mm。
-	// 速度用剛剛經過的黑直條（28.6 mm）花了多久來估，這樣電量、輪子卡不卡都會自動跟著調整
-	ledClear(); ledSet(4, 0, 30, 0); ledRefresh();  // 除錯：最下面綠燈 = 正在開到交叉點中心
+	// 踩到交叉塊前緣後低速直走到輪軸對準中心（不開 followLine，防止在邊界 T/L 被單側橫線扯歪，也降低慣性滑行）
+	ledClear(); ledSet(4, 0, 30, 0); ledRefresh();
+	if(!aborted)
+	{
+		motorLeft(ARRIVE_SPEED);
+		motorRight(ARRIVE_SPEED);
+	}
 	since = clockMillis();
 	while(!aborted && !checkAbort())
 	{
-		readCalibratedSensors();
-		followLine();
+		pollIR();
 		if(clockMillis() - since >= arriveMs) break;
 	}
 	stopMotors();
 }
 
-// 推瓶蓋：瓶蓋在前方交叉點上，車子走到那裡時瓶蓋還沒到下一格，所以再多推一段、再退回來
+// 推瓶蓋：到交叉點後固定距離往前推（PUSH_EXTRA_MS），再固定距離倒退回來（BACKOFF_MS）
 static void pushOneNode()
 {
+	uint32_t since;
+
 	forwardOneNode();
 	if(aborted) return;
-	motorLeft(PUSH_SPEED); motorRight(PUSH_SPEED);
-	_delay_ms(PUSH_EXTRA_MS);
-	motorLeft(-PUSH_SPEED); motorRight(-PUSH_SPEED);
-	_delay_ms(BACKOFF_MS);
+
+	motorLeft(PUSH_SPEED);
+	motorRight(PUSH_SPEED);
+	since = clockMillis();
+	while(!aborted && !checkAbort())
+	{
+		pollIR();
+		if(clockMillis() - since >= PUSH_EXTRA_MS) break;
+	}
+	if(aborted) { stopMotors(); return; }
+
+	motorLeft(-PUSH_SPEED);
+	motorRight(-PUSH_SPEED);
+	since = clockMillis();
+	while(!aborted && !checkAbort())
+	{
+		pollIR();
+		if(clockMillis() - since >= BACKOFF_MS) break;
+	}
 	stopMotors();
 }
 
