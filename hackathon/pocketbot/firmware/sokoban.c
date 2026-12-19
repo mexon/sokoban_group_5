@@ -394,7 +394,7 @@ static void waitFor(uint8_t k)
 {
 	uint32_t last = 0;
 	stopMotors();
-	while(otherCheckpoint < k && !checkAbort())
+	while(otherCheckpoint < k && !buttonDown())
 	{
 		pollIR();
 		if(clockMillis() - last > IR_REPEAT_MS)
